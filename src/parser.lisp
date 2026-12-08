@@ -32,8 +32,8 @@
         (parser-intermediates p) '()
         (fill-pointer (parser-osc p)) 0
         (parser-osc-overflow p) nil
-        (parser-string-kind p) :osc
-        (parser-utf8-need p) 0))
+        (parser-string-kind p) :osc)
+  (encoding-protocol:utf-8-decoder-reset (parser-utf8 p)))
 
 (defun %csi-begin (p)
   (setf (parser-state p) :csi-entry
@@ -86,20 +86,14 @@
     (%csi-dispatch term (code-char b) params private intermediates)))
 
 (defun %utf8-byte (term p b)
-  "A byte ≥ #x80 in :GROUND."
-  (if (plusp (parser-utf8-need p))
-      ;; Only continuation bytes reach here; see %FEED-BYTE.
-      (progn
-        (setf (parser-utf8-code p) (logior (ash (parser-utf8-code p) 6) (logand b #x3F)))
-        (when (zerop (decf (parser-utf8-need p)))
-          (let ((code (parser-utf8-code p)))
-            (%print term (if (%valid-scalar-p code (parser-utf8-min p)) code #xFFFD)))))
-      (multiple-value-bind (need code minimum) (%utf8-lead b)
-        (if need
-            (setf (parser-utf8-need p) need
-                  (parser-utf8-code p) code
-                  (parser-utf8-min p) minimum)
-            (%print term #xFFFD)))))
+  "A byte >= #x80 in :GROUND, through encoding-protocol's UTF-8 decoder: one
+U+FFFD per maximal subpart of a bad sequence (WHATWG)."
+  (declare (type (unsigned-byte 8) b))
+  (let ((decoder (parser-utf8 p)))
+    (loop
+      (multiple-value-bind (code reprocess) (encoding-protocol:utf-8-decoder-byte decoder b)
+        (when code (%print term code))
+        (unless reprocess (return))))))
 
 (defun %string-dispatch (term terminator)
   "Run the OSC or APC just collected. The parser is already in :GROUND."
@@ -112,15 +106,16 @@
   (let ((p (%parser term)))
     ;; A partial UTF-8 sequence interrupted by anything but a continuation
     ;; byte becomes U+FFFD; the byte is then processed normally.
-    (when (and (plusp (parser-utf8-need p)) (not (<= #x80 b #xBF)))
-      (setf (parser-utf8-need p) 0)
+    (when (and (not (<= #x80 b #xBF))
+               (encoding-protocol:utf-8-decoder-flush (parser-utf8 p)))
       (%print term #xFFFD))
     (let ((state (parser-state p)))
       ;; Transitions from anywhere outside string states.
       (unless (member state '(:osc-string :osc-esc :string-ignore :string-esc))
         (case b
           ((#x18 #x1A)
-           (setf (parser-state p) :ground (parser-utf8-need p) 0)
+           (setf (parser-state p) :ground)
+           (encoding-protocol:utf-8-decoder-reset (parser-utf8 p))
            (return-from %feed-byte))
           (#x1B
            (setf (parser-state p) :escape (parser-intermediates p) '())

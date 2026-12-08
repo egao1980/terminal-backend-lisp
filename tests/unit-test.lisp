@@ -162,3 +162,38 @@
   (ok (null (terminal-backend-lisp::%base64-decode "aGk=x")))
   (ok (typep (terminal-backend-lisp::%base64-decode "aGk=")
              'terminal-backend-lisp::octets)))
+
+(deftest utf8-maximal-subparts
+  ;; Bad bytes on the screen: one U+FFFD per maximal subpart (WHATWG,
+  ;; encoding-protocol's decoder), fed whole and byte by byte.
+  (flet ((screen (bytes &key bytewise)
+           (let* ((tp:*terminal-backend* (make-instance 'tl:lisp-backend))
+                  (term (tp:make-terminal :cols 20 :rows 1))
+                  (v (coerce bytes '(simple-array (unsigned-byte 8) (*)))))
+             (if bytewise
+                 (loop for b across v
+                       do (tp:terminal-feed term (make-array 1 :element-type '(unsigned-byte 8)
+                                                               :initial-element b)))
+                 (tp:terminal-feed term v))
+             (prog1 (tp:terminal-text term) (tp:terminal-close term))))
+         (r (n) (make-string n :initial-element (code-char #xFFFD))))
+    (dolist (bytewise '(nil t))
+      (ok (equal (concatenate 'string "a" (r 3) "b")
+                 (screen '(#x61 #xF1 #x80 #x80 #xE1 #x80 #xC2 #x62) :bytewise bytewise))
+          "Unicode Table 3-8")
+      (ok (equal (concatenate 'string (r 2) "A") (screen '(#xE0 #x80 #x41) :bytewise bytewise))
+          "E0 80: overlong, two subparts")
+      (ok (equal (concatenate 'string (r 3) "A") (screen '(#xED #xA0 #x80 #x41) :bytewise bytewise))
+          "surrogate: three")
+      (ok (equal "x€y" (screen '(#x78 #xE2 #x82 #xAC #x79) :bytewise bytewise)))
+      (ok (equal (concatenate 'string (r 1) "z") (screen '(#xE2 #x82 #x7A) :bytewise bytewise))
+          "a cut sequence then ASCII"))))
+
+(deftest osc-52-write-lenient-utf8
+  (let ((host (make-instance 'recording-host)))
+    (with-lisp (term :host host)
+      ;; OSC 52 payload: base64 of 61 E0 80 62.
+      (tp:terminal-feed term (octets "{osc}52;c;YeCAYg=={bel}"))
+      (ok (equal (list (list :clipboard :clipboard
+                             (format nil "a~C~Cb" (code-char #xFFFD) (code-char #xFFFD))))
+                 (events host))))))

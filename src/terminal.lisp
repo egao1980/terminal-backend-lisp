@@ -22,9 +22,7 @@
   (osc (make-array 64 :element-type '(unsigned-byte 8) :adjustable t :fill-pointer 0))
   (osc-overflow nil :type boolean)
   (string-kind :osc :type (member :osc :apc)) ; what the OSC collector is gathering
-  (utf8-code 0 :type fixnum)
-  (utf8-need 0 :type fixnum)
-  (utf8-min 0 :type fixnum))
+  (utf8 (encoding-protocol:make-utf-8-decoder) :type encoding-protocol:utf-8-decoder))
 
 (defclass lisp-terminal (tp:terminal)
   ((cols :initarg :cols :accessor %cols)
