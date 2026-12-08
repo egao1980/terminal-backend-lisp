@@ -148,3 +148,17 @@
     (ng (tp:terminal-title term))
     (tp:terminal-close term)
     (ok (signals (tp:terminal-feed term (octets "x")) 'tp:terminal-closed-error))))
+
+(deftest stack-codecs
+  ;; UTF-8 encode and base64 come from encoding-protocol; same results as
+  ;; the private codecs they replaced.
+  (ok (equalp #(27 91 104 195 169 226 130 172 240 159 152 128 7)
+              (terminal-backend-lisp::%bytes #\Esc #\[ "hé€😀" 7)))
+  (ok (equal "aMOp" (terminal-backend-lisp::%base64-encode
+                     (terminal-backend-lisp::%utf8-encode "hé"))))
+  (ok (equalp #(104 105) (terminal-backend-lisp::%base64-decode "aGk")))
+  (ok (equalp #(104 105) (terminal-backend-lisp::%base64-decode "aG k=")))
+  (ok (null (terminal-backend-lisp::%base64-decode "a*k=")))
+  (ok (null (terminal-backend-lisp::%base64-decode "aGk=x")))
+  (ok (typep (terminal-backend-lisp::%base64-decode "aGk=")
+             'terminal-backend-lisp::octets)))
