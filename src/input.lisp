@@ -6,13 +6,13 @@
 
 (defun %bytes (&rest parts)
   "PARTS are strings, characters or octets → OCTETS (strings UTF-8 encoded)."
-  (let ((out '()))
-    (dolist (part parts)
-      (etypecase part
-        (string (loop for ch across part do (setf out (%utf8-push (char-code ch) out))))
-        (character (setf out (%utf8-push (char-code part) out)))
-        (integer (push part out))))
-    (%octets (nreverse out))))
+  (apply #'concatenate 'octets
+         (mapcar (lambda (part)
+                   (etypecase part
+                     (string (%utf8-encode part))
+                     (character (%utf8-encode (string part)))
+                     (integer (list part))))
+                 parts)))
 
 (defun %csi (&rest parts)
   (apply #'%bytes #\Esc #\[ parts))

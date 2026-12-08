@@ -1,9 +1,10 @@
 (defsystem "terminal-backend-lisp"
-  :version "0.2.0"
+  :version "0.2.1"
   :description "Pure Common Lisp terminal-protocol backend (VT core subset)"
   :author "egao1980"
   :license "MIT"
-  :depends-on ((:version "terminal-protocol" "0.2.0"))
+  :depends-on ((:version "terminal-protocol" "0.2.0")
+               (:version "encoding-protocol" "0.3.0"))
   :serial t
   :pathname "src"
   :components ((:file "package")
