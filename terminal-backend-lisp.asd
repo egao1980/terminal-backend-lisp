@@ -1,7 +1,7 @@
 (defsystem "terminal-backend-lisp"
   :version "0.2.2"
   :description "Pure Common Lisp terminal-protocol backend (VT core subset)"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ((:version "terminal-protocol" "0.2.0")
                (:version "encoding-protocol" "0.8.0"))
