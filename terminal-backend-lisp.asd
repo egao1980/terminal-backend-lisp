@@ -25,7 +25,7 @@
   :in-order-to ((test-op (test-op "terminal-backend-lisp/tests"))))
 
 (defsystem "terminal-backend-lisp/tests"
-  :depends-on ("terminal-backend-lisp" "terminal-parity/rove" "rove")
+  :depends-on ("terminal-backend-lisp" "terminal-parity/rove" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
